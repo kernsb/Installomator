@@ -353,7 +353,7 @@ if [[ $(/usr/bin/arch) == "arm64" ]]; then
     fi
 fi
 VERSION="10.10"
-VERSIONDATE="2026-11-18"
+VERSIONDATE="2026-12-04"
 
 # MARK: Functions
 
@@ -423,7 +423,7 @@ displaynotification() { # $1: message $2: title
     hubcli="/usr/local/bin/hubcli"
     swiftdialog="/usr/local/bin/dialog"
 
-    if [[ "$($swiftdialog --version | cut -d "." -f1)" -ge 2 && "$NOTIFY_DIALOG" -eq 1 ]]; then
+    if [[ "$NOTIFY_DIALOG" -eq 1 && -x "$swiftdialog" && "$("$swiftdialog" --version | cut -d "." -f1)" -ge 2 ]]; then
         "$swiftdialog" --notification --title "$title" --message "$message"
     elif [[ -x "$manageaction" ]]; then
          "$manageaction" -message "$message" -title "$title" &
@@ -1633,6 +1633,13 @@ valuesfromarguments)
     appNewVersion=$(echo "$downloadURL" | sed -E 's/.*-v([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/')
     expectedTeamID="FC967L3QRG"
     ;;
+aapconfigurationhelper)
+    name="App Auto-Patch Configuration Helper"
+    type="pkg"
+    downloadURL="$(downloadURLFromGit App-Auto-Patch Configuration-Helper-Releases)"
+    appNewVersion="$(versionFromGit App-Auto-Patch Configuration-Helper-Releases)"
+    expectedTeamID="4XSYV3BTMX"
+    ;;
 abetterfinderattributes7)
     name="A Better Finder Attributes 7"
     type="dmg"
@@ -1865,6 +1872,18 @@ adobereaderdc-update)
     blockingProcesses=( "Acrobat Pro DC" "AdobeAcrobat" "AdobeReader" "Distiller" )
     Company="Adobe"
     ;;
+aegisub)
+    name="Aegisub"
+    type="dmg"
+    appNewVersion="$(versionFromGit TypesettingTools Aegisub)"
+    expectedTeamID="7NZK26BU3C"
+    if [[ $(arch) == "arm64" ]]; then
+        archiveName="Aegisub-${appNewVersion}-arm64.dmg"
+    else
+        archiveName="Aegisub-${appNewVersion}-x64.dmg"
+    fi
+    downloadURL="$(downloadURLFromGit TypesettingTools Aegisub)"
+    ;;
 affinityapp)
     name="Affinity"
     type="dmg"
@@ -1980,12 +1999,11 @@ alephone)
     expectedTeamID="E8K89CXZE7"
     ;;
 alfred)
-    # credit: AP Orlebeke (@apizz)
     name="Alfred"
     type="dmg"
-    downloadURL=$(curl -fs https://www.alfredapp.com | awk -F '"' "/dmg/ {print \$2}" | head -1)
-    appNewVersion=$(echo "${downloadURL}" | sed -E 's/.*Alfred_([0-9.]*)_.*/\1/')
-    appName="Alfred 5.app"
+    downloadURL=$(curl -fsL "https://www.alfredapp.com/" | grep -Eo 'https://cachefly\.alfredapp\.com/Alfred_[0-9]+(\.[0-9]+)+_[0-9]+\.dmg' | sed -n '1p')
+    appNewVersion=$(printf '%s\n' "$downloadURL" | sed -nE 's#^.*/Alfred_([0-9]+(\.[0-9]+)+)_[0-9]+\.dmg$#\1#p')
+    appName="Alfred ${appNewVersion%%.*}.app"
     expectedTeamID="XZZXE9SED4"
     ;;
 altserver)
@@ -2379,7 +2397,7 @@ appautopatch4)
     appNewVersion="$(getJSONValue "$aapDetails" "build")"
     versionKey="CFBundleVersion"
     downloadURL="$(getJSONValue "$aapDetails" "url")"
-    expectedTeamID="6GBSVT64FS"
+    expectedTeamID="VRP7YQ5V7J"
     blockingProcesses=( NONE )
     ;;
 appcleaner)
@@ -2513,6 +2531,14 @@ archiwarepst)
     expectedTeamID="5H5EU6F965"
     # blockingProcesses=( nsd )
     ;;
+arctic)
+    name="Arctic"
+    type="zip"
+    arcticFeed=$(curl -fsL "https://updates.hedge.video/arctic/macos/appcast/arctic-prod.xml")
+    downloadURL=$(echo "$arcticFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@url)' 2>/dev/null)
+    appNewVersion=$(echo "$arcticFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@sparkle:shortVersionString)' 2>/dev/null)
+    expectedTeamID="A43D9X8EYU"
+    ;;
 arduinoide)
     name="Arduino IDE"
     type="dmg"
@@ -2566,14 +2592,15 @@ ibmaspera)
     downloadURL=$(curl -fsL https://downloads.ibmaspera.com/downloads/desktop/latest/stable/latest.json | jq -r '.entries.[] | select(.platform == "macos") | .url')
     expectedTeamID="PETKK2G752"
     ;;
-asperaconnect|\
-ibmasperaconnect)
-    name="IBM Aspera Connect"
+asperaconnect)
+    name="Aspera Connect"
+    appName="IBM Aspera Connect.app"
     type="pkg"
-    appInfo=$(curl -fsL "https://d3gcli72yxqn2z.cloudfront.net/downloads/connect/latest/versions.js"|sed 's/^window.connectVersions = //')
-    appNewVersion=$(getJSONValue "$appInfo" "entries[1].version"|awk -F. '{print $1"."$2"."$3}')
-    downloadURL="https://d3gcli72yxqn2z.cloudfront.net/downloads/connect/latest/$(getJSONValue "$appInfo" "entries[1].links[1].href")"
+    appInfo=$(curl -fs "https://d3gcli72yxqn2z.cloudfront.net/downloads/connect/latest/versions.js" | sed 's/^window.connectVersions = //')
+    appNewVersion=$(getJSONValue "$appInfo" 'entries.find(entry => entry.title == "Aspera Connect for macOS").version' | awk -F "." '{print $1"."$2"."$3}')
+    downloadURL="https://d3gcli72yxqn2z.cloudfront.net/downloads/connect/latest/$(getJSONValue "$appInfo" 'entries.find(entry => entry.title == "Aspera Connect for macOS").links.find(link => link.rel == "enclosure-one-click").href')"
     expectedTeamID="PETKK2G752"
+    blockingProcesses=( "IBM Aspera Connect" )
     ;;
 asymmetrickeygenerator)
     name="AsymmetricKeyGenerator"
@@ -3112,13 +3139,13 @@ brave)
     name="Brave Browser"
     type="dmg"
     if [[ $(arch) == "arm64" ]]; then
-        archiveName="Brave-Browser-arm64.dmg"
+        sparkleData=$(curl -fsL "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml")
     else
-        archiveName="Brave-Browser-x64.dmg"
+        sparkleData=$(curl -fsL "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable/appcast.xml")
     fi
-    downloadURL=$(downloadURLFromGit brave brave-browser)
-    appNewVersion=$(versionFromGit brave brave-browser | sed 's/\.//')
-    versionKey="CFBundleVersion"
+    appNewVersion=$(echo "$sparkleData" | xpath 'string((//*[local-name()="item"])[1]/enclosure/@*[local-name()="shortVersionString"])' | cut -d. -f1-3)
+    downloadURL=$(echo "$sparkleData" | xpath 'string((//*[local-name()="item"])[1]/enclosure/@url)')
+    appCustomVersion() { defaults read "/Applications/Brave Browser.app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null | cut -d. -f2- }
     expectedTeamID="KL8N8XSYF4"
     ;;
 bravepkg)
@@ -4094,6 +4121,17 @@ colourcontrastanalyser)
     appNewVersion=$(versionFromGit ThePacielloGroup CCAe)
     expectedTeamID="34RS4UC3M6"
     ;;
+comet)
+    name="Comet"
+    type="dmg"
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsL -r 0-0 -o /dev/null -w "%{url_effective}" "https://www.perplexity.ai/rest/browser/download?channel=stable&platform=mac_arm64")
+    elif [[ $(arch) == "i386" ]]; then
+        downloadURL=$(curl -fsL -r 0-0 -o /dev/null -w "%{url_effective}" "https://www.perplexity.ai/rest/browser/download?channel=stable&platform=mac_x64")
+    fi
+    appNewVersion=$(echo "$downloadURL" | sed -nE 's#^https://[^/]+/([0-9]+(\.[0-9]+)+)/[^/?]+(\?.*)?$#\1#p')
+    expectedTeamID="7S8W4W365S"
+    ;;
 comfyui)
     name="Comfy Desktop"
     type="dmg"
@@ -4105,6 +4143,14 @@ comfyui)
     comfyDmg=$(echo "${comfyFeed}" | awk -F'url: ' '/url:.*\.dmg/{print $2; exit}' | tr -d '\r')
     downloadURL="https://download.todesktop.com/241012ess7yxs0e/${comfyDmg// /%20}"
     expectedTeamID="6FXBT88W8J"
+    ;;
+commandpost)
+    name="CommandPost"
+    type="dmg"
+    commandpostFeed=$(curl -fsL "https://raw.githubusercontent.com/CommandPost/CommandPost/develop/appcast/appcast.xml")
+    downloadURL=$(echo "$commandpostFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@url)' 2>/dev/null)
+    appNewVersion=$(echo "$commandpostFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@sparkle:shortVersionString)' 2>/dev/null)
+    expectedTeamID="A5HDJTY9X5"
     ;;
 conductor)
     name="Conductor"
@@ -4284,10 +4330,11 @@ crystalfetch)
     appNewVersion=$(versionFromGit TuringSoftware CrystalFetch)
     expectedTeamID="WDNLXAD4W8"
     ;;
+grokbuild|\
 cursorai)
-    name="Cursor"
+    name="Grok Build"
     type="dmg"
-    updateFeed=$(curl -fsL  "https://www.cursor.com/api/download?platform=darwin-universal&releaseTrack=latest")
+    updateFeed=$(curl -fsL "https://www.cursor.com/api/download?platform=darwin-universal&releaseTrack=latest")
     appNewVersion=$(getJSONValue "${updateFeed}" "version")
     downloadURL=$(getJSONValue "${updateFeed}" "downloadUrl")
     expectedTeamID="VDXQ22DGB9"
@@ -4656,13 +4703,18 @@ displaylinkmanager)
     downloadURL="https://www.synaptics.com$(curl -sfL "https://www.synaptics.com${productPage}" | grep -o '/sites/default/files/exe_files/[^"]*\.pkg' | head -1)"
     expectedTeamID="73YQY62QM3"
     ;;
-    displaynote)
-    name="displaynote"
+displaynote)
+    name="DisplayNote App"
     type="pkg"
-    packageID="com.displaynote.DisplayNoteApp"
-    downloadURL="https://montage-updates.displaynote.com/api/download/f10632d2-9fbf-11e8-8999-ff918fb3468a/vanilla/released/last?app_name=displaynote-mac"
-    appNewVersion="$(curl -fsIL "https://montage-updates.displaynote.com/api/download/f10632d2-9fbf-11e8-8999-ff918fb3468a/vanilla/released/last?app_name=displaynote-mac" | grep -i ^Content-Disposition | sed -n 's/.*displaynote-mac-\([0-9.]*\)-released\.pkg.*/\1/p')"
+    if [[ "$(arch)" == "arm64" ]]; then
+        displaynoteAPI="https://montage-updates.displaynote.com/api/download/f10632d2-9fbf-11e8-8999-ff918fb3468a/vanilla_arm64/released/last?app_name=displaynote-mac-arm64"
+    else
+        displaynoteAPI="https://montage-updates.displaynote.com/api/download/f10632d2-9fbf-11e8-8999-ff918fb3468a/vanilla/released/last?app_name=displaynote-mac"
+    fi
+    downloadURL=$(curl -fsSI "$displaynoteAPI" | /usr/bin/sed -nE 's/^[Ll]ocation: *//p' | /usr/bin/tr -d '\r')
+    appNewVersion=$(printf '%s\n' "$downloadURL" | /usr/bin/sed -nE 's|.*DisplaynoteMontageClient-([0-9]+(\.[0-9]+)+)(-arm64)?\.pkg.*|\1|p')
     expectedTeamID="Q3ML87W6WF"
+    blockingProcesses=( "DisplayNoteApp" )
     ;;
 docker)
     name="Docker"
@@ -4953,7 +5005,7 @@ eastwestplay)
 easyfind)
     name="EasyFind"
     type="zip"
-    downloadURL="$(curl -fs "https://www.devontechnologies.com/apps/freeware" | grep -o "http.*download.*.zip" | grep -i easyfind)"
+    downloadURL="$(curl -fs "https://www.devontechnologies.com/apps/freeware/easyfind" | grep -o "'https:\/\/download\.devontechnologies\.com\/download\/freeware\/easyfind\/[0-9\.]*\/EasyFind\.app\.zip'" | tr -d "'")"
     appNewVersion="$(echo $downloadURL | sed -E 's/.*\/([0-9.]*)\/.*/\1/g')"
     expectedTeamID="679S2QUWR8"
     ;;
@@ -5098,6 +5150,26 @@ ecosiabrowser)
     appNewVersion=$(getJSONValue "$(curl -fsL 'https://ams.ecosia-browser.net/api/getLatest/144548e4-670e-46ef-be30-8d14ad305f19/mac/?update=false&channelprofilename=PROD&arch=x64')" '.Version')
     expectedTeamID="33YMRSYD2L"
     ;;
+editready)
+    name="EditReady"
+    type="zip"
+    editreadyFeed=$(curl -fsL "https://updates.hedge.video/editready/macos/appcast/editready-prod.xml")
+    downloadURL=$(echo "$editreadyFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@url)' 2>/dev/null)
+    appNewVersion=$(echo "$editreadyFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@sparkle:shortVersionString)' 2>/dev/null)
+    expectedTeamID="A43D9X8EYU"
+    ;;
+edits)
+    name="Edits"
+    type="dmg"
+    if [[ $(arch) != "arm64" ]]; then
+        cleanupAndExit 95 "Edits is only available for Apple Silicon" ERROR
+    fi
+    editsFeed=$(curl -fsL "https://edits.instagram.com/macos/appcast.xml")
+    downloadURL=$(echo "$editsFeed" | xpath '(//rss/channel/item/enclosure/@url)[1]' 2>/dev/null | cut -d '"' -f2 | sed 's/&amp;/\&/g')
+    appNewVersion=$(echo "$downloadURL" | sed -E 's/.*Edits-([0-9.]+)\.dmg.*/\1/')
+    versionKey="FBAppVersion"
+    expectedTeamID="777W53UFB2"
+    ;;
 editshare-connect)
     name="EditShare Connect"
     type="pkg"
@@ -5201,6 +5273,14 @@ elgatostreamdeck)
     appNewVersion=$(curl -fsI "https://gc-updates.elgato.com/mac/sd-update/final/download-website.php" | grep -i ^location | sed -E 's/.*Stream_Deck_([0-9.]*).pkg/\1/g' | sed 's/\.[^.]*//3')
     expectedTeamID="Y93VXCB8Q5"
     blockingProcesses=( "Stream Deck" )
+    ;;
+elgatostudio)
+    name="Elgato Studio"
+    type="dmg"
+    elgatoXML=$(curl -fsL "https://gc-updates.elgato.com/mac/estm-update/final/feed-manual.xml")
+    appNewVersion=$(echo "$elgatoXML" | xpath '(//item/enclosure/@*[local-name()="shortVersionString"])[1]' 2>/dev/null | cut -d '"' -f 2)
+    downloadURL=$(echo "$elgatoXML" | xpath '(//item/enclosure/@url)[1]' 2>/dev/null | cut -d '"' -f 2)
+    expectedTeamID="Y93VXCB8Q5"
     ;;
 emacs)
     name="Emacs"
@@ -5562,6 +5642,15 @@ filemakerpro26)
     appNewVersion=$(curl -fs https://www.filemaker.com/redirects/ss.txt | grep '\"PRO26MAC\"' | tail -1 | sed "s|.*fmp_\(.*\).dmg.*|\\1|")
     expectedTeamID="J6K4T76U7W"
     ;;
+fileopen)
+    name="FileOpen"
+    type="pkgInDmg"
+    packageID="com.fileopen.client.FileOpenDCTrace.pkg"
+    appCustomVersion() { pkgutil --pkg-info com.fileopen.client.FileOpenDC.trace.pkg 2>/dev/null | awk '/^version:/ {print $2}'; }
+    downloadURL="https://plugin.fileopen.com/current-mac/FileOpenInstaller.dmg"
+    expectedTeamID="U89NDV68NZ"
+    blockingProcesses=( NONE )
+    ;;
 filmlab)
     name="FilmLab"
     type="dmg"
@@ -5835,6 +5924,14 @@ fontexplorer)
     expectedTeamID="2V7G2B7WG4"
     ;;
 
+foolcat)
+    name="FoolCat"
+    type="zip"
+    foolcatFeed=$(curl -fsL "https://updates.hedge.video/foolcat/macos/appcast/foolcat-prod.xml")
+    downloadURL=$(echo "$foolcatFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@url)' 2>/dev/null)
+    appNewVersion=$(echo "$foolcatFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@sparkle:shortVersionString)' 2>/dev/null)
+    expectedTeamID="A43D9X8EYU"
+    ;;
 forel)
     name="Forel"
     type="dmg"
@@ -5989,6 +6086,13 @@ geneiousprime)
     downloadURL="https:$( curl -s "$webSite$( curl -s "$webSite/updates" | tr '<>{},:[]' "\n" | grep -E -m1 "^\"\/updates\/.*" | tr -d '"' )" | tr '<>{},:[]"' "\n" | grep -E -m1 ".*release.*dmg" )"
     appNewVersion="$( echo "$downloadURL" | tr '_' '.' | cut -d '.' -f 6-8 )"
     expectedTeamID="3BTDDQD3L6"
+    ;;
+genesyscloud)
+    name="Genesys Cloud"
+    type="dmg"
+    downloadURL=$(curl -s https://apps.mypurecloud.com/directory-mac/ | grep -oE 'https://[^"]+\.dmg' | head -n 1)
+    appNewVersion=$(echo "$downloadURL" | sed -E 's/.*genesys-cloud-mac-([0-9.]+)\.dmg/\1/')
+    expectedTeamID="9U57N843V9"
     ;;
 gentilhomme)
     name="Gentilhomme"
@@ -6408,6 +6512,18 @@ grasshopper)
     downloadURL="https://dl.grasshopper.com/Grasshopper.dmg"
     pkgName="Grasshopper.dmg"
     expectedTeamID="KD6L2PTK2Q"
+    ;;
+grokbot)
+    name="Grok Bot"
+    type="zip"
+    if [[ $(arch) == "arm64" ]]; then
+        updateFeed=$(curl -fsL "https://api2.cursor.sh/updates/api/update/darwin-arm64/sand/0.0.0/stable")
+    elif [[ $(arch) == "i386" ]]; then
+        updateFeed=$(curl -fsL "https://api2.cursor.sh/updates/api/update/darwin-x64/sand/0.0.0/stable")
+    fi
+    appNewVersion=$(getJSONValue "${updateFeed}" "name")
+    downloadURL=$(getJSONValue "${updateFeed}" "url")
+    expectedTeamID="DCNK4UB866"
     ;;
 grooveomnidialerenterpriseedition)
 	name="Groove Omnidialer Enterprise Edition"
@@ -6919,6 +7035,13 @@ insomnia)
     appNewVersion=$(versionFromGit kong insomnia)
     expectedTeamID="FX44YY62GV"
     ;;
+insta360studio)
+    name="Insta360 Studio"
+    type="pkgInZip"
+    downloadURL=$(curl -fsL "https://openapi.insta360.com/app/appDownload/getGroupApp?group=insta360-x5&X-Language=en-us" | grep -oE 'https://[a-z]+\.insta360\.com/[a-z]+/[0-9a-f]+/Insta360(%20|_)Studio_[0-9.]+_release_[^"]*_signed[^"]*\.zip' | sed -E 's/^(.*Studio_)([0-9.]+)(_release.*)$/\2 \1\2\3/' | sort -k1,1V | tail -1 | cut -d' ' -f2)
+    appNewVersion=$(echo "${downloadURL}" | sed -E 's/.*Studio_([0-9.]+)_release.*/\1/')
+    expectedTeamID="847R5ZLN8S"
+    ;;
 installomator|\
 installomator_theile)
     name="Installomator"
@@ -7052,11 +7175,10 @@ izotopeproductportal)
 jabradirect)
     name="Jabra Direct"
     type="pkgInDmg"
-    # packageID="com.jabra.directonline"
     versionKey="CFBundleVersion"
-    downloadURL="https://jabraxpressonlineprdstor.blob.core.windows.net/jdo/JabraDirectSetup.dmg"
-    #appNewVersion=$(curl -fs https://www.jabra.com/Support/release-notes/release-note-jabra-direct | grep -oe "Release version:.*[0-9.]*<" | head -1 | cut -d ">" -f2 | cut -d "<" -f1 | sed 's/ //g')
-    appNewVersion=$(curl -fs "https://jabraexpressonlinejdo.jabra.com/jdo/jdo.json" | grep -i MacVersion | cut -d '"' -f4)
+    jabraJSON=$(curl -fs "https://jabraexpressonlinejdo.jabra.com/jdo/jdo.json")
+    downloadURL=$(getJSONValue "$jabraJSON" "MacDownload")
+    appNewVersion=$(getJSONValue "$jabraJSON" "MacVersion")
     expectedTeamID="55LV32M29R"
     ;;
 jamfcheck)
@@ -7494,6 +7616,13 @@ kaleidoscope)
     appNewVersion=$(curl -fs "$releaseURL" | grep sparkle:shortVersionString | tr -d "</sparkle:shortVersionString> ")
     expectedTeamID="4G35KLFD64"
     ;;
+kalturacapture)
+    name="KalturaCapture"
+    type="dmg"
+    downloadURL=$(curl -fsL "https://knowledge.kaltura.com/help/kaltura-capture-release-notes" | grep -o 'https://cdnapisec\.kaltura\.com/content/static/classroom/v[0-9][0-9.]*/KalturaCapture_[0-9][0-9.]*\.dmg' | sort -Vr | head -n 1)
+    appNewVersion=$(echo "$downloadURL" | sed -E 's/.*KalturaCapture_([0-9.]+)\.dmg/\1/')
+    expectedTeamID="X8RDCFJK95"
+    ;;
 kap)
     # credit: Lance Stephens (@pythoninthegrass on MacAdmins Slack)
     name="Kap"
@@ -7536,6 +7665,18 @@ keepassxc)
     downloadURL=$(downloadURLFromGit keepassxreboot keepassxc)
     appNewVersion=$(versionFromGit keepassxreboot keepassxc)
     expectedTeamID="G2S7P7J672"
+    ;;
+keepercommander)
+    name="Keeper Commander"
+    type="pkg"
+    appNewVersion="v$(versionFromGit Keeper-Security Commander)"
+    if [[ $(arch) == "arm64" ]]; then
+        archiveName="keeper-commander-mac-arm64-${appNewVersion}.pkg"
+    elif [[ $(arch) == "i386" ]]; then
+        archiveName="keeper-commander-mac-x86_64-${appNewVersion}.pkg"
+    fi
+    downloadURL="$(downloadURLFromGit Keeper-Security Commander)"
+    expectedTeamID="234QNB7GCA"
     ;;
 keeperpasswordmanager)
     name="Keeper Password Manager"
@@ -7726,6 +7867,14 @@ labchartreader8)
     downloadURL=$(curl -fsL "${curlOptions[@]}" "https://www.adinstruments.com/support/downloads/mac/labchart-reader" | grep -Eo "https://go\.adinstruments\.com/Installers/mac/LabChartReader_[0-9]+(\.[0-9]+)+\.pkg" | head -1)
     appNewVersion=$(echo "$downloadURL" | sed -nE 's#.*LabChartReader_([0-9]+(\.[0-9]+)+)\.pkg#\1#p')
     expectedTeamID="M74NZ7VL2C"
+    ;;
+labellive)
+    name="Label LIVE"
+    type="dmg"
+    labelliveFeed=$(curl -fsL "https://s3.amazonaws.com/labellive.semireg.com/latest-mac.yml")
+    downloadURL="https://s3.amazonaws.com/labellive.semireg.com/$(echo "$labelliveFeed" | awk '/url:.*\.dmg/{print $NF; exit}')"
+    appNewVersion=$(echo "$labelliveFeed" | awk '/^version:/{print $2; exit}')
+    expectedTeamID="7NB4X9P2DR"
     ;;
 lastpass)
     name="LastPass"
@@ -7996,6 +8145,30 @@ lmstudio)
     fi
     expectedTeamID="D65G88RHWN"
     ;;
+lockdownbrowser)
+    name="LockDown Browser"
+    type="pkgInZip"
+    [[ "$institutionID" =~ ^[0-9]+$ ]] || cleanupAndExit 89 "lockdownbrowser requires a numeric institutionID argument, e.g. institutionID=123456789" ERROR
+    ldbInfo=$(curl -fs "https://downloads.respondus.com/patches/cmacldb/standard/stdinfo.htm") || cleanupAndExit 50 "Could not retrieve LockDown Browser version information." ERROR
+    ldbBuild=""
+    ldbURL=""
+    while read -r ldbLine; do
+        ldbEntry=$(awk -F'[<>]' '{print $3}' <<< "$ldbLine")
+        ldbMinOS=$(cut -d ',' -f1 <<< "$ldbEntry")
+        ldbAvailBuild=$(cut -d ',' -f5 <<< "$ldbEntry")
+        ldbAvailable=$(cut -d ',' -f8 <<< "$ldbEntry")
+        ldbProvidedURL=$(cut -d ',' -f10 <<< "$ldbEntry")
+        if [[ "$ldbAvailable" == "1" ]] && is-at-least "$ldbMinOS" "$installedOSversion" && { [[ -z "$ldbBuild" ]] || ! is-at-least "$ldbAvailBuild" "$ldbBuild"; }; then
+            ldbBuild="$ldbAvailBuild"
+            ldbURL="${${ldbProvidedURL//\"/}/\{instid\}/$institutionID}"
+        fi
+    done < <(grep -E '<osauto>|<osmanual>' <<< "$ldbInfo")
+    [[ -n "$ldbBuild" && -n "$ldbURL" ]] || cleanupAndExit 15 "No LockDown Browser build available for macOS $installedOSversion." ERROR
+    downloadURL="${ldbURL/#http:/https:}"
+    appNewVersion="$ldbBuild"
+    versionKey="CFBundleVersion"
+    expectedTeamID="8CA6NAN723"
+    ;;
 logitechghub|\
 logighub)
     name="Logi G-HUB"
@@ -8032,7 +8205,11 @@ logitechoptionsplus)
         printlog "Logi Options+ download could not be safely verified for this macOS version." ERROR
         cleanupAndExit 95 "Logi Options+ requires a verified macOS 11 or later download" ERROR
     fi
-    appNewVersion="$(curl -fs "https://support.logi.com/api/v2/help_center/en-us/articles.json?label_names=webcontent=productdownload,webos=mac-macos-x-${osVersion}" | sed $'s/},{"id"/}\\\n{"id"/g' | awk -F '"body":"' 'index($0, "\"title\":\"Logi Options+\"") {print $2; exit}' | sed 's/\\n/ /g;s/<[^>]*>//g;s/\\"/"/g' | grep -oE 'Software Version: *[0-9]+([.][0-9]+)+' | head -1 | grep -oE '[0-9]+([.][0-9]+)+')"
+    appNewVersion=""
+    for logiOS in "${osVersion}" 26.0 15.0; do
+        appNewVersion="$(curl -fs "https://support.logi.com/api/v2/help_center/en-us/articles.json?label_names=webcontent=productdownload,webos=mac-macos-x-${logiOS}" | sed $'s/},{"id"/}\\\n{"id"/g' | awk -F '"body":"' 'index($0, "\"title\":\"Logi Options+\"") {print $2; exit}' | sed 's/\\n/ /g;s/<[^>]*>//g;s/\\"/"/g' | grep -oE 'Software Version: *[0-9]+([.][0-9]+)+' | head -1 | grep -oE '[0-9]+([.][0-9]+)+')"
+        [[ -n "$appNewVersion" || "$osMajorVersion" -lt 14 ]] && break
+    done
     if [[ "$osMajorVersion" -ge 14 ]]; then
         downloadURL="https://download01.logi.com/web/ftp/pub/techsupport/optionsplus/logioptionsplus_installer.zip"
     else
@@ -8370,8 +8547,8 @@ macusb)
 macvector)
     name="MacVector"
     type="dmg"
-    appNewVersion="$(curl -fsL "https://macvector.com/support/installers-and-updaters/" | grep -oE 'MacVector [0-9]+\.[0-9]+\.[0-9]+' | head -1 | awk '{print $2}')"
-    downloadURL="https://macvector.net/MacVector${appNewVersion}(64).dmg"
+    downloadURL="$(curl -fsL "https://macvector.com/support/installers-and-updaters/" | grep -oE 'https://macvector\.net/MacVector[0-9]+(\.[0-9]+)+\([0-9]+\)\.dmg' | head -1)"
+    appNewVersion="$(sed -nE 's#.*/MacVector([0-9]+(\.[0-9]+)+)\([0-9]+\)\.dmg$#\1#p' <<< "$downloadURL")"
     folderName="MacVector"
     appName="${folderName}/MacVector.app"
     versionKey="CFBundleShortVersionString"
@@ -8492,12 +8669,12 @@ mattermost)
     ;;
 maxonapp)
     name="Maxon"
-    type="dmg"
+    type="zip"
     versionKey="CFBundleShortVersionString"
-    appNewVersion="$(curl -s "https://packages.maxon.net/manifests?platform=macos&org=maxon&type=products&family=fuse" | tr '{' '\n' | tr ',' '\n' | tr '}' '\n' | grep "version" | awk -F'"' '{print $4}' | sort -gr | head -n 1)"
-    downloadURL="https://mx-app-blob-prod.maxon.net/mx-package-production/website/macos/maxon/maxonapp/releases/${appNewVersion}/Maxon_App_${appNewVersion}_Mac.dmg"
-    installerTool="Maxon App Installer.app"
-    CLIInstaller="Maxon App Installer.app/Contents/MacOS/installbuilder.sh"
+    appNewVersion="$(curl -s "https://packages.maxon.net/manifests?platform=macos&org=maxon&type=products&family=fuse" | tr '{' '\n' | tr ',' '\n' | tr '}' '\n' | grep "version" | awk -F'"' '{print $4}' | sort -Vr | head -n 1)"
+    downloadURL="https://mx-app-blob-prod.maxon.net/mx-package-production/installer/macos/maxon/maxonapp/releases/${appNewVersion}/Maxon_App_${appNewVersion}_Mac.zip"
+    installerTool="Maxon_App_${appNewVersion}_Mac.app"
+    CLIInstaller="Maxon_App_${appNewVersion}_Mac.app/Contents/MacOS/installbuilder.sh"
     CLIArguments=(--mode unattended --unattendedmodeui none)
     expectedTeamID="4ZY22YGXQG"
     ;;
@@ -9436,7 +9613,7 @@ multipass)
 munki)
     name="Munki"
     type="pkg"
-    packageID="com.googlecode.munki.core"
+    packageID="com.googlecode.munki.app"
     downloadURL=$(downloadURLFromGit "macadmins" "munki-builds")
     appNewVersion=$(versionFromGit "macadmins" "munki-builds")
     expectedTeamID="T4SK8ZXCXG"
@@ -9513,9 +9690,8 @@ nditools)
     name="NDI Tools"
     type="pkg"
     appName="NDI Access Manager.app"
-    ndiToolsHTML=$(curl -fsL "https://ndi.video/tools/")
-    downloadURL=$(echo "$ndiToolsHTML" | grep -oE 'https://downloads\.ndi\.tv/Tools/[^"]+\.pkg' | head -1)
-    appNewVersion=$(echo "$ndiToolsHTML" | grep -oE 'Version [0-9]+(\.[0-9]+)+' | head -1 | awk '{print $2}')
+    downloadURL="https://downloads.ndi.tv/Tools/NDIToolsInstaller.pkg"
+    appNewVersion=$(getJSONValue "$(curl -fsL "https://downloads.ndi.tv/Tools/ndi_tools_osx_current_version.json")" "version")
     expectedTeamID="W8U66ET244"
     blockingProcesses=( "NDI Access Manager" "NDI Discovery" "NDI Launcher" "NDI Router" "NDI Scan Converter" "NDI Test Patterns" "NDI Video Monitor" "NDI Virtual Input" )
     ;;
@@ -9599,7 +9775,7 @@ nodejs)
     name="nodejs"
     type="pkg"
     packageID="org.nodejs.node.pkg"
-    appNewVersion=$(getJSONValue "$(curl -fsL https://nodejs.org/dist/index.json)" "[0].version")
+    appNewVersion=$(getJSONValue "$(curl -fsL https://nodejs.org/dist/index.json)" "filter(x => !x.version.includes('-') && x.files.includes('osx-x64-pkg'))[0].version")
     downloadURL="https://nodejs.org/dist/${appNewVersion}/node-${appNewVersion}.pkg"
     expectedTeamID="HX7739G8FX"
     blockingProcesses=( NONE )
@@ -9714,10 +9890,10 @@ nvivo14)
     ;;
 nvivo|\
 nvivo15)
-    name="NVivo 15"
+    name="NVivo"
     type="dmg"
-    downloadURL="https://download.qsrinternational.com/Software/NVivo15forMac/NVivo15.dmg"
-    appNewVersion=$(curl -fsIL "${downloadURL}" | grep -i "^location" | awk '{print $2}' | awk -F'/' '{ print $6 }' | cut -d "." -f1-3)
+    downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://download.qsrinternational.com/Software/NVivo15forMac/NVivo15.dmg")
+    appNewVersion=$(printf '%s\n' "$downloadURL" | sed -nE 's#^https://download\.qsrinternational\.com/Software/NVivo15forMac/(15\.[0-9]+\.[0-9]+)\.[0-9]+/[^/]+\.dmg([?].*)?$#\1#p')
     expectedTeamID="8F4S7H8S59"
     blockingProcesses=( NVivo NVivoHelper "Nvivo 15" )
     ;;
@@ -9780,6 +9956,16 @@ odrive)
     # https://docs.odrive.com/docs/odrive-usage-guide#install-desktop-sync
     downloadURL="https://www.odrive.com/downloaddesktop?platform=mac"
     expectedTeamID="N887K88VYZ"
+    ;;
+offshoot)
+    name="OffShoot"
+    type="pkgInDmg"
+    offshootFeed=$(curl -fsL "https://updates.hedge.video/hedge/macos/appcast/hedge-prod.xml")
+    downloadURL=$(echo "$offshootFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@url)' 2>/dev/null)
+    appNewVersion=$(echo "$offshootFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@sparkle:shortVersionString)' 2>/dev/null)
+    pkgName="OffShoot Installer.pkg"
+    expectedTeamID="A43D9X8EYU"
+    blockingProcesses=( "OffShoot" "Hedge" )
     ;;
 oktaverify)
     name="Okta Verify"
@@ -10131,7 +10317,6 @@ outset)
     packageID="io.macadmins.Outset"
     downloadURL=$(downloadURLFromGit "macadmins" "outset")
     appNewVersion=$(versionFromGit "macadmins" "outset")
-    versionKey="CFBundleVersion"
     expectedTeamID="T4SK8ZXCXG"
     blockingProcesses=( NONE )
     ;;
@@ -10168,13 +10353,14 @@ overlord)
 owncloud)
     name="ownCloud"
     type="pkg"
-    downloadPage="https://download.owncloud.com/desktop/ownCloud/stable/latest/mac/"
-    appNewVersion=$(curl -fsL "$downloadPage" | grep -oE 'ownCloud-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+-(arm64|x86_64)\.pkg' | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+')
     if [[ "$(arch)" == "arm64" ]]; then
-        downloadURL="${downloadPage}ownCloud-${appNewVersion}-arm64.pkg"
+        archiveName="ownCloud-[0-9.]*-arm64.pkg"
     else
-        downloadURL="${downloadPage}ownCloud-${appNewVersion}-x86_64.pkg"
+        archiveName="ownCloud-[0-9.]*-x86_64.pkg"
     fi
+    downloadURL=$(downloadURLFromGit owncloud client)
+    archiveName="${downloadURL##*/}"
+    appNewVersion=$(sed -nE 's#.*/ownCloud-([0-9]+(\.[0-9]+)+)-(arm64|x86_64)\.pkg$#\1#p' <<< "$downloadURL")
     expectedTeamID="4AP2STM4H5"
     ;;
 pacifist)
@@ -10470,6 +10656,15 @@ postgresapp)
     archiveName="Postgres-$appNewVersion.dmg"
     expectedTeamID="ZF84SJ5A3G"
     ;;
+postlab)
+    name="PostLab"
+    type="pkgInDmg"
+    postlabFeed=$(curl -fsL "https://updates.hedge.video/postlab/macos/appcast/postlab-prod.xml")
+    downloadURL=$(echo "$postlabFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@url)' 2>/dev/null)
+    appNewVersion=$(echo "$postlabFeed" | xpath 'string((//rss/channel/item)[1]/enclosure/@sparkle:shortVersionString)' 2>/dev/null)
+    packageID="video.hedge.PostLab.Mac"
+    expectedTeamID="A43D9X8EYU"
+    ;;
 postman)
     name="Postman"
     type="zip"
@@ -10733,6 +10928,13 @@ python)
     appCustomVersion(){ /usr/bin/defaults read "/Library/Frameworks/Python.framework/Versions/$shortVersion/Resources/Python.app/Contents/Info" CFBundleVersion 2>/dev/null; }
     expectedTeamID="BMM5U3QVKW"
     blockingProcesses=( "IDLE" "Python Launcher" )
+    ;;
+qfinderpro)
+    name="Qfinder Pro"
+    type="pkgInDmg"
+    downloadURL=$(curl -fsL https://update.qnap.com/SoftwareRelease.xml | grep -oE 'https?://download\.qnap\.com/Storage/Utility/QNAPQfinderProMac-[0-9.]+\.dmg' | sort -u -t- -k2,2V | tail -1 | sed 's|^http:|https:|')
+    appNewVersion=$(echo "${downloadURL}" | sed -E 's/.*QNAPQfinderProMac-([0-9.]+)\.dmg/\1/')
+    expectedTeamID="JY5JM7GXQJ"
     ;;
 qgis-pr)
     name="QGIS"
@@ -11029,7 +11231,7 @@ renew)
 resiliosynchome)
     name="Resilio Sync"
     type="dmg"
-    downloadURL="https://download-cdn.resilio.com/stable/osx/Resilio-Sync.dmg"
+    downloadURL="https://download-cdn.resilio.com/stable/mac/osx/0/Resilio-Sync.dmg"
     expectedTeamID="2953Z5SZSK"
     ;;
 resolumearena)
@@ -11081,6 +11283,14 @@ ricohtheta)
     downloadURL="https://theta360.com/intl/support/download/pcapp/macosx"
     appNewVersion=$(curl -fsL "https://support.ricoh360.com/system-information?news-tags=support" | xmllint --html --xpath "string((//a[contains(normalize-space(), 'RICOH THETA PC App Version')])[1])" - 2>/dev/null | grep -Eom1 '[vV]?[0-9]+(\.[0-9]+)+' | sed 's/^[vV]//')
     expectedTeamID="5KACUT3YX8"
+    ;;
+rightfont)
+    name="RightFont"
+    type="zip"
+    rightfontFeed="$(curl -fsL "https://rightfontapp.com/update/appcast.xml")"
+    downloadURL=$(echo "$rightfontFeed" | xpath '(//rss/channel/item/enclosure/@url)[1]' 2>/dev/null | cut -d '"' -f 2)
+    appNewVersion=$(echo "$rightfontFeed" | xpath '(//rss/channel/item/enclosure/@sparkle:shortVersionString)[1]' 2>/dev/null | cut -d '"' -f 2)
+    expectedTeamID="VABUY2Z595"
     ;;
 ringcentralapp)
     # credit: Isaac Ordonez, Mann consulting (@mannconsulting)
@@ -11236,8 +11446,8 @@ royaltsx)
     name="Royal TSX"
     type="dmg"
     sparkleData=$(curl -fsL "https://royaltsx-v6.royalapps.com/updates_stable")
-    downloadURL=$(echo "$sparkleData" | xpath '//rss/channel/item[1]/enclosure/@url' 2>/dev/null | cut -d '"' -f 2)
-    appNewVersion=$(echo "$sparkleData" | xpath '//rss/channel/item[1]/enclosure/@sparkle:shortVersionString' 2>/dev/null | cut -d '"' -f 2)
+    downloadURL=$(echo "$sparkleData" | grep -o 'enclosure url="[^"]*"' | head -1 | cut -d '"' -f 2)
+    appNewVersion=$(echo "$sparkleData" | grep -o 'sparkle:shortVersionString="[^"]*"' | head -1 | cut -d '"' -f 2)
     expectedTeamID="VXP8K9EDP6"
     ;;
 rstudio)
@@ -11416,6 +11626,24 @@ secretive)
     expectedTeamID="Z72PRUAWF6"
     ;;
     
+securecrt)
+    name="SecureCRT"
+    type="dmg"
+    releasePage=$(curl -fs "https://www.vandyke.com/cgi-bin/releases.php?product=securecrt")
+    if [[ $(arch) == "arm64" ]]; then
+        archiveName=$(echo "$releasePage" | grep -o 'scrt-[0-9.]*-[0-9]*\.macos_arm64\.dmg' | head -1)
+        pid=$(echo "$releasePage" | grep -o 'pid=scrt_mac_arm64_[0-9]*' | head -1 | cut -d= -f2)
+    else
+        archiveName=$(echo "$releasePage" | grep -o 'scrt-[0-9.]*-[0-9]*\.macos_x64\.dmg' | head -1)
+        pid=$(echo "$releasePage" | grep -o 'pid=scrt_macx64_[0-9]*' | head -1 | cut -d= -f2)
+    fi
+    appNewVersion=$(echo "$archiveName" | sed -E 's/scrt-([0-9.]+)-.*/\1/')
+    countryCode=$(defaults read /Library/Preferences/.GlobalPreferences Country 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    [[ -z "$countryCode" ]] && countryCode="us"
+    downloadURL="https://www.vandyke.com/cgi-bin/download_1.php"
+    curlOptions=(--request POST --data "pid=$pid" --data "export_check=accept" --data "country=$countryCode")
+    expectedTeamID="9M229JAFBZ"
+    ;;
 selfcontrol)
     name="SelfControl"
     type="zip"
@@ -11744,7 +11972,7 @@ snagit2023)
     expectedTeamID="7TQL462TU8"
     ;;
 snagit2024)
-    name="Snagit 2024"
+    name="Snagit"
     type="dmg"
     appName="Snagit 2024.app"
     sparkleData=$(curl -fsL -H 'User-Agent: Snagit/2024.0.0' 'https://www.techsmith.com/redirect.asp?target=sufeedurl&product=snagitmac&ver=2024.0.0&lang=enu&os=mac')
@@ -12582,6 +12810,14 @@ tencentmeeting)
     expectedTeamID="88L2Q4487U"
     ;;
 
+tentaclesyncstudio)
+    name="Tentacle Sync Studio"
+    type="dmg"
+    tentacleFile=$(curl -fsL -A "Mozilla/5.0" https://tentaclesync.com/downloads/tentacle-sync-studio-macos | grep -oE 'ttsyncstudio-v[0-9]+_[0-9]+\.dmg' | sort -u -t_ -k2,2n | tail -1)
+    downloadURL="https://cms.tentaclesync.com/assets/downloads/download-files/${tentacleFile}"
+    appNewVersion=$(echo "${tentacleFile}" | sed -E 's/ttsyncstudio-v([0-9]+)_([0-9]+)\.dmg/\1.\2/')
+    expectedTeamID="N3J7Y6A64Z"
+    ;;
 termius)
     name="Termius"
     type="dmg"
@@ -12721,6 +12957,18 @@ thoriumreader)
     appNewVersion=$(versionFromGit edrlab thorium-reader)
     expectedTeamID="327YA3JNGT"
     ;;
+threatdragon)
+    name="Threat-Dragon-ng"
+    type="dmg"
+    appNewVersion=$(versionFromGit "OWASP" "threat-dragon")
+    if [[ $(arch) == "arm64" ]]; then
+        archiveName="Threat-Dragon-ng-${appNewVersion}-arm64.dmg"
+    elif [[ $(arch) == "i386" ]]; then
+        archiveName="Threat-Dragon-ng-${appNewVersion}-x64.dmg"
+    fi
+    downloadURL=$(downloadURLFromGit "OWASP" "threat-dragon")
+    expectedTeamID="J8C9TX9747"
+    ;;
 thunderbird_intl)
     # This label will try to figure out the selected language of the user,
     # and install corrosponding version of Thunderbird
@@ -12750,16 +12998,16 @@ thunderbird)
     name="Thunderbird"
     type="dmg"
     versionKey="CFBundleShortVersionString"
-    appNewVersion=$(curl -s "https://www.thunderbird.net/en-US/thunderbird/releases/atom.xml" | xmllint --xpath "//*[local-name()='entry']/*[local-name()='title'][not(contains(text(), 'esr'))]/text()" - | head -1 | awk '{ print $2 }')
-    downloadURL="https://download.mozilla.org/?product=thunderbird-${appNewVersion}-SSL&os=osx&lang=en-US"
+    downloadURL=$(curl -fsIL "https://download.mozilla.org/?product=thunderbird-latest&os=osx&lang=en-US" | grep -i "^location:" | tail -1 | awk '{ print $2 }' | tr -d '\r')
+    appNewVersion=$(echo "$downloadURL" | sed -E 's|.*/releases/([^/]+)/mac/.*|\1|')
     expectedTeamID="43AQ936H96"
     ;;
 thunderbirdesr)
     name="Thunderbird"
     type="dmg"
     versionKey="CFBundleShortVersionString"
-    appNewVersion=$(curl -s "https://www.thunderbird.net/en-US/thunderbird/releases/atom.xml" | xmllint --xpath "//*[local-name()='entry']/*[local-name()='title'][contains(text(), 'esr')]/text()" - | head -1 | awk '{ print $2 }' | tr -d 'esr')
-    downloadURL="https://download.mozilla.org/?product=thunderbird-${appNewVersion}esr-SSL&os=osx&lang=en-US"
+    downloadURL=$(curl -fsIL "https://download.mozilla.org/?product=thunderbird-esr-latest&os=osx&lang=en-US" | grep -i "^location:" | tail -1 | awk '{ print $2 }' | tr -d '\r')
+    appNewVersion=$(echo "$downloadURL" | sed -E 's|.*/releases/([^/]+)esr/mac/.*|\1|')
     expectedTeamID="43AQ936H96"
     ;;
 ticktick)
@@ -12890,7 +13138,17 @@ toonboomstoryboardpro2027)
     expectedTeamID="U5LPYJSPQ3"
     blockingProcesses=( "Storyboard Pro" )
     ;;
-topazgigapixel|\
+topazgigapixel)
+    name="Topaz Gigapixel"
+    type="pkg"
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/gigapixelstudio/latest/mac/full")
+    else
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/gigapixelstudio/latest/mac/intel/full")
+    fi
+    appNewVersion=$(sed -nE 's#.*/TopazGigapixel-([0-9]+(\.[0-9]+)+)-(arm64|x86_64)\.pkg$#\1#p' <<< "$downloadURL")
+    expectedTeamID="3G3JE37ZHF"
+    ;;
 topazgigapixelai)
     name="Topaz Gigapixel AI"
     type="pkg"
@@ -12900,7 +13158,17 @@ topazgigapixelai)
     appNewVersion=$(grep -oi "[0-9].*[0-9]" <<< $archiveName)
     expectedTeamID="3G3JE37ZHF"
     ;;
-topazphoto|\
+topazphoto)
+    name="Topaz Photo"
+    type="pkg"
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/photostudio/latest/mac/full")
+    else
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/photostudio/latest/mac/intel/full")
+    fi
+    appNewVersion=$(sed -nE 's#.*/TopazPhoto-([0-9]+(\.[0-9]+)+)-(arm64|x86_64)\.pkg$#\1#p' <<< "$downloadURL")
+    expectedTeamID="3G3JE37ZHF"
+    ;;
 topazphotoai)
     name="Topaz Photo AI"
     type="pkg"
@@ -12909,7 +13177,13 @@ topazphotoai)
     appNewVersion=$(grep -oi "[0-9].*[0-9]" <<< $archiveName)
     expectedTeamID="3G3JE37ZHF"
     ;;
-topazvideo|\
+topazvideo)
+    name="Topaz Video"
+    type="pkg"
+    downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/videostudio/latest/mac/full")
+    appNewVersion=$(sed -nE 's#.*/TopazVideo-([0-9]+(\.[0-9]+)+)\.pkg$#\1#p' <<< "$downloadURL")
+    expectedTeamID="3G3JE37ZHF"
+    ;;
 topazvideoai)
     name="Topaz Video AI"
     type="dmg"
@@ -12917,7 +13191,6 @@ topazvideoai)
     appNewVersion=$(curl -fsIL "$downloadURL" | awk 'BEGIN{IGNORECASE=1}/^location:/{gsub("\r",""); print $2}' | tail -n 1 | sed -E 's#.*/TopazVideoAI-([0-9]+(\.[0-9]+)+)\.dmg$#\1#')
     expectedTeamID="3G3JE37ZHF"
     ;;
-    
 tophat)
     name="tophat"
     type="zip"
@@ -12962,6 +13235,23 @@ touchdesigner)
     fi
     versionKey="CFBundleShortVersionString"
     expectedTeamID="Z7MPGSMXH2"
+    ;;
+tourboxconsole)
+    name="TourBox Console"
+    type="pkgInZip"
+    apiURL="https://www.tourboxtech.com/tbmall/download"
+    releaseHistory=$(curl -fsSL --max-time 30 "$apiURL/version/history" -H "Content-Type: application/json" -H "local: US" --data '{"softName":"TourBox Console","softwarePlatform":3,"isBeta":0,"isBanSpecialNameVersion":1,"version":""}') || cleanupAndExit 14 "Could not retrieve TourBox Console release history." ERROR
+    releaseID=$(getJSONValue "$releaseHistory" 'result.sort((a, b) => b.version.localeCompare(a.version, "en", {numeric: true}))[0].downloadMessageId')
+    [[ "$releaseID" =~ ^[0-9]+$ ]] || cleanupAndExit 14 "Could not determine the TourBox Console release ID." ERROR
+    releaseDetails=$(curl -fsSL --max-time 30 "$apiURL/info/message/id" -H "Content-Type: application/json" -H "local: US" --data "{\"downloadMessageId\":\"$releaseID\"}") || cleanupAndExit 14 "Could not retrieve TourBox Console release details." ERROR
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(getJSONValue "$releaseDetails" "result.path")
+    else
+        downloadURL=$(getJSONValue "$releaseDetails" "result.pathAddition")
+    fi
+    appNewVersion=$(getJSONValue "$releaseDetails" "result.version")
+    [[ "$downloadURL" == https://*.zip && "$appNewVersion" =~ ^[0-9]+(\.[0-9]+)+$ ]] || cleanupAndExit 14 "Could not determine the TourBox Console download and version." ERROR
+    expectedTeamID="8B253ZL4W9"
     ;;
 tower)
     name="Tower"
@@ -13429,12 +13719,13 @@ vmwarefusion)
     appNewVersion=$(curl -fsIL ${curlOptions} "https://www.vmware.com/go/getfusion" | grep -i "^location" | awk '{print $2}' | sed 's/.*-\(.*\)-.*/\1/')
     expectedTeamID="EG7KH642X6"
     ;;
+vocevistapro|\
 vocevistavideopro)
-    name="VoceVista Video Pro"
+    name="VoceVista Pro"
     type="dmg"
-    voceVistaDownloadPage=$(curl --compressed -fsL "https://www.vocevista.com/en/download-mac/")
-    downloadURL=$(grep -Eo "https://download\.sygyt\.com/[^\"[:space:]]+/VoceVistaVideoPro_macOS_[0-9.]+\.dmg" <<< "$voceVistaDownloadPage" | head -1)
-    appNewVersion=$(echo "$downloadURL" | sed -nE 's#.*VoceVistaVideoPro_macOS_([0-9]+\.[0-9]+\.[0-9]+)(\.[0-9]+)?\.dmg#\1#p')
+    appNewVersion="$(curl -Is https://www.vocevista.com/downloads/vocevista-pro-mac/ | grep -iE 'download|dmg|zip|pkg' | sed -E 's#.*_([0-9.]+)\.dmg#\1#' | tr -d '\r\n')"
+    appShortVersion="${appNewVersion%.*}"
+    downloadURL="https://download.sygyt.com/${appShortVersion}/VoceVistaPro_macOS_${appNewVersion}.dmg"
     expectedTeamID="MZ25LZ65AM"
     ;;
 vonagebusiness)
@@ -13531,9 +13822,8 @@ weasis)
 webcatalog)
     name="WebCatalog"
     type="dmg"
-    packageID="com.webcatalog.jordan"
-    downloadURL="https://desktop.webcatalog.io/api/download?platform=macos&arch=universal"
-    appNewVersion=$(curl -fsIL "${downloadURL}" | grep -i "^location" | tail -1 | awk '{print $2}' | sed -E 's/.*\/[a-zA-Z]*-([0-9.]*).*/\1/g' )
+    downloadURL=$(curl -fs -o /dev/null -w '%{redirect_url}' "https://trpc.webcatalog.io/api/download?appId=webcatalog&platform=macos")
+    appNewVersion=$(basename "$downloadURL" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
     expectedTeamID="36UJGA8U65"
     ;;
 webex|\
@@ -14105,27 +14395,27 @@ zulujdk13)
     name="Zulu JDK 13"
     type="pkgInDmg"
     packageID="com.azulsystems.zulu.13"
-    if [[ $(arch) == i386 ]]; then
-        downloadURL=https://cdn.azul.com/zulu/bin/$(curl -fs "https://cdn.azul.com/zulu/bin/" | grep -Eio '">zulu13.*ca-jdk13.*x64.dmg(.*)' | cut -c3- | sed 's/<\/a>//' | sed -E 's/([0-9.]*)M//' | awk '{print $2 $1}' | sort | cut -c11- | tail -1)
-    elif [[ $(arch) == arm64 ]]; then
-        downloadURL=https://cdn.azul.com/zulu/bin/$(curl -fs "https://cdn.azul.com/zulu/bin/" | grep -Eio '">zulu13.*ca-jdk13.*aarch64.dmg(.*)' | cut -c3- | sed 's/<\/a>//' | sed -E 's/([0-9.]*)M//' | awk '{print $2 $1}' | sort | cut -c11- | tail -1)
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=13&os=macos&arch=arm&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
+    else
+        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=13&os=macos&arch=x86&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
     fi
+    appNewVersion=$(echo "$downloadURL" | sed -E 's|.*/zulu([0-9]+\.[0-9]+)\.([0-9]+)-ca-jdk13.*|\1+\2|')
     expectedTeamID="TDTHCUPYFR"
-    appCustomVersion(){ java -version 2>&1 | grep Runtime | awk '{print $4}' | sed -e "s/.*Zulu//" | cut -d '-' -f 1 | sed -e "s/+/\./" }
-    appNewVersion=$(echo "$downloadURL" | cut -d "-" -f 1 | sed -e "s/.*zulu//") # Cannot be compared to anything
+    blockingProcesses=( NONE )
     ;;
 zulujdk15)
     name="Zulu JDK 15"
     type="pkgInDmg"
     packageID="com.azulsystems.zulu.15"
-    if [[ $(arch) == i386 ]]; then
-        downloadURL=https://cdn.azul.com/zulu/bin/$(curl -fs "https://cdn.azul.com/zulu/bin/" | grep -Eio '">zulu15.*ca-jdk15.*x64.dmg(.*)' | cut -c3- | sed 's/<\/a>//' | sed -E 's/([0-9.]*)M//' | awk '{print $2 $1}' | sort | cut -c11- | tail -1)
-    elif [[ $(arch) == arm64 ]]; then
-        downloadURL=https://cdn.azul.com/zulu/bin/$(curl -fs "https://cdn.azul.com/zulu/bin/" | grep -Eio '">zulu15.*ca-jdk15.*aarch64.dmg(.*)' | cut -c3- | sed 's/<\/a>//' | sed -E 's/([0-9.]*)M//' | awk '{print $2 $1}' | sort | cut -c11- | tail -1)
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=15&os=macos&arch=arm&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
+    else
+        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=15&os=macos&arch=x86&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
     fi
+    appNewVersion=$(echo "$downloadURL" | sed -E 's|.*/zulu([0-9]+\.[0-9]+)\.([0-9]+)-ca-jdk15.*|\1+\2|')
     expectedTeamID="TDTHCUPYFR"
-    appCustomVersion(){ java -version 2>&1 | grep Runtime | awk '{print $4}' | sed -e "s/.*Zulu//" | cut -d '-' -f 1 | sed -e "s/+/\./" }
-    appNewVersion=$(echo "$downloadURL" | cut -d "-" -f 1 | sed -e "s/.*zulu//") # Cannot be compared to anything
+    blockingProcesses=( NONE )
     ;;
 zulujdk17)
     name="Zulu JDK 17"
