@@ -668,6 +668,7 @@ kilobat
 kimplusclientmodul
 kiro
 kirocli
+klakk
 klokki
 knime
 knockknock
@@ -685,6 +686,7 @@ launchbar
 launchcontrol
 lcadvancedvpnclient
 ledgerwallet
+leexi
 lens
 levelscreenrecorder
 lexarrecoverytool
@@ -819,6 +821,7 @@ microsoftword
 microsoftwordreset
 midimonitor
 mightymike
+milanote
 mindmanager
 minecraftedu
 miniconda
@@ -1184,6 +1187,7 @@ superhuman
 superwhisper
 supportapp
 surfdrive
+surfstage
 suspiciouspackage
 swiftdialog
 swiftpkgcli
